@@ -1,16 +1,22 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>正在跳转…</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>正在跳转…</title>
+  <style>
+    body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+         display:flex;align-items:center;justify-content:center;min-height:100vh;
+         margin:0;background:#f7f8fa;color:#333;text-align:center}
+    a{color:#07c160;text-decoration:none;font-weight:600}
+  </style>
 </head>
-<body style="font-family:system-ui,sans-serif;text-align:center;padding:60px 20px;color:#334155">
-<p>正在跳转… <a id="go" href="#">如未自动跳转请点击这里</a></p>
-<script>
-var TARGET = "https://default-workspace-k0mhz4up-tqlh80m6.edgeone.cool?eo_token=42e80d4d9b5b4a8e02d50ec8399caf47&eo_time=1796019159";
-document.getElementById('go').href = TARGET;
-location.replace(TARGET);
-</script>
+<body>
+  <p>正在跳转… 若未自动跳转，请 <a id="go" href="#">点这里</a></p>
+  <script>
+    var TARGET = "https://default-workspace-k0mhz4up-tqlh80m6.edgeone.cool/?eo_token=42c64d6d318d34d6b288dcfa8a01cde7&eo_time=1796020343";
+    document.getElementById('go').href = TARGET;
+    location.replace(TARGET);
+  </script>
 </body>
 </html>
