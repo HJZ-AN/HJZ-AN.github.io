@@ -1,0 +1,76 @@
+name: Yunxia Auto Refresh
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Refresh token and update page
+        env:
+          EDGEONE_TOKEN: ${{ secrets.EDGEONE_TOKEN }}
+          PRESET: ${{ secrets.PRESET }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, re, base64, urllib.request, http.cookiejar, os
+          from datetime import datetime, timezone
+          token = os.environ["EDGEONE_TOKEN"]
+          preset = os.environ["PRESET"]
+          ght = os.environ["GH_TOKEN"]
+          repo = os.environ["REPO"]
+          api = "https://api.github.com/repos/" + repo + "/contents/index.html"
+
+          def req(method, url, data=None, headers=None):
+              body = json.dumps(data).encode() if data is not None else None
+              h = {"User-Agent": "auto-refresh"}
+              if headers: h.update(headers)
+              r = urllib.request.Request(url, data=body, headers=h, method=method)
+              with urllib.request.urlopen(r, timeout=30) as resp:
+                  return resp.status, resp.read().decode()
+
+          def check(url):
+              cj = http.cookiejar.CookieJar()
+              op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+              try:
+                  with op.open(urllib.request.Request(url, headers={"User-Agent":"Mozilla/5.0"}), timeout=20) as r:
+                      return r.status == 200
+              except Exception:
+                  return False
+
+          def refresh():
+              _, txt = req("POST", "https://pages-api.cloud.tencent.com/v1",
+                  data={"Action":"DescribePagesEncipherToken", "Text":preset},
+                  headers={"Content-Type":"application/json", "Authorization":"Bearer "+token})
+              j = json.loads(txt)
+              resp = j["Data"]["Response"]
+              return "https://%s/?eo_token=%s&eo_time=%s" % (preset, resp["Token"], resp["Timestamp"])
+
+          status, txt = req("GET", api, headers={"Authorization":"Bearer "+ght})
+          meta = json.loads(txt)
+          content = base64.b64decode(meta["content"]).decode()
+          m = re.search(r'var TARGET = "([^"]+)"', content)
+          current = m.group(1) if m else None
+          age = None
+          if current:
+              mt = re.search(r'eo_time=(\d+)', current)
+              if mt:
+                  age = int(datetime.now(timezone.utc).timestamp()) - int(mt.group(1))
+          print("current age:", age)
+          if current and age is not None and age < 3600 and check(current):
+              print("OK still valid")
+              exit(0)
+          new = refresh()
+          if not check(new):
+              raise SystemExit("new token check failed")
+          content = re.sub(r'var TARGET = "[^"]+"', 'var TARGET = "%s"' % new, content)
+          req("PUT", api, data={"message":"auto-refresh token", "content":base64.b64encode(content.encode()).decode(), "sha":meta["sha"]},
+              headers={"Authorization":"Bearer "+ght})
+          print("UPDATED", new)
+          PY
